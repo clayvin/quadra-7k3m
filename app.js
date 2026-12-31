@@ -756,11 +756,9 @@
       const r = ratingOf(n, state.ratings);
       const avg = averageOf(r);
       const role = ROLE_LABELS[r.levantador ? 'levantador' : r.posicao];
-      const marks = skills().map((s) => `<span>${SKILL_LABELS[s]} <b>${typeof r[s] === 'number' ? r[s] : '–'}</b></span>`).join('');
       return `<li>
         <button class="name-btn" data-k="reg-${i}" data-rate="${esc(n)}" aria-haspopup="dialog">
-          <span class="who"><strong>${esc(n)}</strong><small class="role">${role ? role.one : 'Qualquer posição'}</small></span>
-          <span class="skills">${marks}</span>
+          <span class="who"><strong>${esc(n)}</strong>${role ? `<small class="role">${role.one}</small>` : ''}</span>
           <span class="score">${avg === null ? '<small>Avaliar</small>' : icon('star') + fmt(avg)}</span>
         </button>
         <button class="icon-btn" data-k="unreg-${i}" data-unregister="${esc(n)}" aria-label="Excluir ${esc(n)} do cadastro" title="Excluir do cadastro">${icon('trash')}</button>
@@ -951,7 +949,7 @@
     toast(`Grupo ${group.name} salvo`);
   };
 
-  for (const id of ['rename', 'share', 'receive']) {
+  for (const id of ['rename', 'share', 'receive', 'end-match', 'choose']) {
     $(id).onclick = (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) $(id).close(); };
   }
 
@@ -964,6 +962,16 @@
   };
   const started = () => state.match.scores.some(Boolean);
 
+  const SETUP_LABELS = { 0: 'Primeiro time', 1: 'Segundo time', target: 'Pontos para vencer' };
+  /** O que se pode escolher em cada campo do alto do placar: valor → texto. */
+  function setupField(which) {
+    const m = state.match;
+    const options = which === 'target'
+      ? [...new Set([10, 12, 15, 18, 21, 25, m.target])].sort((a, b) => a - b).map((n) => [String(n), `Até ${n}`])
+      : [...new Set([m.sides[which], ...state.teams.map((t) => t.name)])].map((n) => [n, n]);
+    return { label: SETUP_LABELS[which], options: new Map(options), value: String(which === 'target' ? m.target : m.sides[which]) };
+  }
+
   function renderScore() {
     const m = state.match;
     const names = state.teams.map((t) => t.name);
@@ -975,19 +983,20 @@
     }
     const win = V.winner(m.scores, m.target);
 
-    fill($('match-setup'), [0, 1].map((i) => {
-      const label = i ? 'Segundo time' : 'Primeiro time';
-      const options = [...new Set([m.sides[i], ...names])];
-      return names.length >= 2
-        ? `<select data-k="side-${i}" data-side="${i}" aria-label="${label}">${options.map((n) => `<option ${n === m.sides[i] ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
-        : `<input data-k="side-${i}" data-side="${i}" aria-label="${label}" value="${esc(m.sides[i])}" maxlength="30">`;
-    }).join('<span class="muted">x</span>')
-      + `<select data-k="target" id="target" aria-label="Pontos para vencer">${[...new Set([10, 12, 15, 18, 21, 25, m.target])].sort((a, b) => a - b).map((n) =>
-        `<option value="${n}" ${n === m.target ? 'selected' : ''}>Até ${n}</option>`).join('')}</select>`);
+    // Na horizontal, a lista do navegador abriria em pé: ali quem abre é uma janela do app, que gira junto.
+    const field = (which) => {
+      const { label, options, value } = setupField(which);
+      return wide
+        ? `<button class="choose" data-k="setup-${which}" data-choose="${which}" aria-haspopup="dialog" aria-label="${label}: ${esc(options.get(value))}"><span>${esc(options.get(value))}</span>${icon('down')}</button>`
+        : `<select data-k="setup-${which}" data-setup="${which}" aria-label="${label}">${[...options].map(([v, text]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
+    };
+    fill($('match-setup'), [0, 1].map((i) => (names.length >= 2 ? field(i)
+      : `<input data-k="setup-${i}" data-setup="${i}" aria-label="${SETUP_LABELS[i]}" value="${esc(m.sides[i])}" maxlength="30">`))
+      .join('<span class="muted">x</span>') + field('target'));
 
     fill($('board'), [0, 1].map((i) => `
       <div class="side ${win === i ? 'won' : ''}">
-        <button class="point" data-k="point-${i}" data-point="${i}" ${win === null ? '' : 'disabled'} aria-label="Ponto para ${esc(m.sides[i])}, está com ${m.scores[i]}">
+        <button class="point" data-k="point-${i}" data-point="${i}" ${win === null ? '' : 'aria-disabled="true"'} aria-label="Ponto para ${esc(m.sides[i])}, está com ${m.scores[i]}">
           <span class="side-name">${esc(m.sides[i])}</span>
           <span class="points">${m.scores[i]}</span>
           <span class="side-players">${matchPlayers(i).map((n) => `<span>${esc(n)}</span>`).join('')}</span>
@@ -996,51 +1005,141 @@
       </div>`).join(''));
 
     $('match-info').textContent = win === null
-      ? started() ? 'Vence com 2 de vantagem.' : 'Toque no lado de quem fez o ponto. Vence com 2 de vantagem.'
+      ? 'Vence com 2 de vantagem.'
       : `${m.sides[win]} venceu por ${m.scores[win]} a ${m.scores[1 - win]}`;
     $('match-info').classList.toggle('win', win !== null);
-    $('match-end').textContent = win === null ? 'Terminar' : 'Nova partida';
-    $('match-end').className = `btn ${win === null ? 'outline' : 'primary'}`;
-    $('match-end').disabled = !started();
+    // Na horizontal há também o atalho para nova partida; em pé, ela está na pergunta do Terminar.
+    $('match-new').hidden = !wide;
+    $('match-new').className = `btn ${win === null ? 'outline' : 'primary'}`;
+    $('match-end').className = `btn ${win === null || wide ? 'outline' : 'primary'}`;
+    $('match-end').disabled = $('match-new').disabled = !started();
   }
 
-  $('board').onclick = (e) => {
-    const point = e.target.closest('[data-point]');
-    const minus = e.target.closest('[data-minus]');
-    if (point) state.match.scores[point.dataset.point]++;
-    else if (minus) state.match.scores[minus.dataset.minus]--;
-    else return;
+  /** Soma ou tira um ponto. Devolve false se não dá: partida vencida ou placar em zero. */
+  function changeScore(side, delta) {
+    const { scores, target } = state.match;
+    if (delta > 0 ? V.winner(scores, target) !== null : !scores[side]) return false;
+    scores[side] += delta;
     save();
     renderScore();
+    return true;
+  }
+
+  // Deslizar em um lado: para cima soma, para baixo tira. Um ponto por gesto.
+  const SWIPE = 40;
+  const touches = new Map();
+  let swiped = false;
+  const isTurned = () => wide && matchMedia('(orientation: portrait)').matches;
+
+  $('board').addEventListener('pointerdown', (e) => {
+    const side = e.target.closest('.side');
+    if (!side || e.button) return;
+    swiped = false;
+    touches.set(e.pointerId, { side: [...$('board').children].indexOf(side), x: e.clientX, y: e.clientY });
+  });
+  document.addEventListener('pointercancel', (e) => touches.delete(e.pointerId));
+  document.addEventListener('pointerup', (e) => {
+    const from = touches.get(e.pointerId);
+    if (!from) return;
+    touches.delete(e.pointerId);
+    const dx = e.clientX - from.x;
+    const dy = e.clientY - from.y;
+    // Com o placar girado, "para cima" de quem olha é a direita da tela.
+    const [up, across] = isTurned() ? [dx, dy] : [-dy, dx];
+    if (Math.abs(up) < SWIPE || Math.abs(up) < Math.abs(across)) return;
+    swiped = true;
+    if (!changeScore(from.side, up > 0 ? 1 : -1) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    $('board').querySelectorAll('.points')[from.side].animate(
+      [{ translate: `0 ${up > 0 ? 28 : -28}px`, opacity: .3 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  });
+  $('board').onclick = (e) => {
+    if (swiped && e.detail) return; // clique que sobra no fim do gesto (detail 0 é teclado)
+    const point = e.target.closest('[data-point]');
+    const minus = e.target.closest('[data-minus]');
+    if (point) changeScore(+point.dataset.point, 1);
+    else if (minus) changeScore(+minus.dataset.minus, -1);
   };
-  $('match-setup').onchange = (e) => {
+
+  /** Placar na horizontal, em tela cheia. O giro é por CSS: funciona com a rotação travada e no iPhone. */
+  let wide = false;
+  function setWide(on) {
+    if (wide === on) return;
+    wide = on;
+    document.body.classList.toggle('score-wide', on);
+    const label = on ? 'Voltar para a vertical' : 'Ver na horizontal';
+    $('score-wide').setAttribute('aria-label', label);
+    $('score-wide').title = label;
+    if (shown === 'placar') renderScore();
+    // No Android, esconde as barras do sistema, e o botão voltar sai deste modo.
+    if (on && matchMedia('(pointer: coarse)').matches) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('score-wide').onclick = () => setWide(!wide);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setWide(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setWide(false); });
+  function changeSetup(which, value) {
     const m = state.match;
-    if (e.target.id === 'target') {
-      m.target = +e.target.value;
+    if (which === 'target') {
+      m.target = +value;
       save();
       return renderScore();
     }
-    const side = +e.target.dataset.side;
-    const name = e.target.value.trim();
-    if (e.target.tagName === 'INPUT') { // só muda o nome, a partida é a mesma
-      if (name) m.sides[side] = name;
-      save();
-      return renderScore();
-    }
+    const side = +which;
+    if (value === m.sides[side]) return;
     const change = () => {
-      if (m.sides[1 - side] === name) m.sides[1 - side] = m.sides[side];
-      m.sides[side] = name;
+      if (m.sides[1 - side] === value) m.sides[1 - side] = m.sides[side];
+      m.sides[side] = value;
       m.scores = [0, 0];
       renderScore();
     };
     if (started()) undoable('Outro time em quadra, placar zerado', change);
     else { change(); save(); }
+  }
+  $('match-setup').onchange = (e) => {
+    const which = e.target.dataset.setup;
+    if (e.target.tagName === 'SELECT') return changeSetup(which, e.target.value);
+    const name = e.target.value.trim(); // só muda o nome, a partida é a mesma
+    if (name) state.match.sides[which] = name;
+    save();
+    renderScore();
   };
+  let choosing = null;
+  $('match-setup').onclick = (e) => {
+    choosing = e.target.closest('[data-choose]')?.dataset.choose;
+    if (!choosing) return;
+    const { label, options, value } = setupField(choosing);
+    $('choose-title').textContent = label;
+    $('choose-list').innerHTML = [...options].map(([v, text]) =>
+      `<button type="button" class="btn ${v === value ? 'primary' : 'outline'}" data-value="${esc(v)}" ${v === value ? 'aria-current="true"' : ''}>${esc(text)}</button>`).join('');
+    $('choose').showModal();
+    $('choose-list').querySelector('[aria-current]').focus();
+  };
+  $('choose-list').onclick = (e) => {
+    const option = e.target.closest('[data-value]');
+    if (!option) return;
+    $('choose').close();
+    changeSetup(choosing, option.dataset.value);
+  };
+
+  const resetScore = () => {
+    state.match.scores = [0, 0];
+    renderScore();
+  };
+  const newMatch = () => undoable(`Nova partida. A anterior: ${scoreText()}`, resetScore);
+  $('match-new').onclick = newMatch;
   $('match-end').onclick = () => {
-    undoable(`Partida encerrada: ${scoreText()}`, () => {
-      state.match.scores = [0, 0];
-      renderScore();
-    });
+    const { sides, scores, target } = state.match;
+    const win = V.winner(scores, target);
+    $('end-title').textContent = win === null ? 'Terminar a partida?' : `${sides[win]} venceu!`;
+    $('end-info').textContent = `${scoreText()}. O placar será zerado. O que você quer fazer agora?`;
+    $('end-match').showModal();
+    $('end-new').focus();
+  };
+  $('end-new').onclick = () => { $('end-match').close(); newMatch(); };
+  $('end-home').onclick = () => {
+    $('end-match').close();
+    undoable(`Partida encerrada: ${scoreText()}`, resetScore);
+    location.hash = '#inicio';
   };
 
   /** No placar, a tela do celular não apaga (onde o navegador permite). */
@@ -1107,6 +1206,7 @@
       if (tab.dataset.tab === TAB_OF[step]) tab.setAttribute('aria-current', 'page');
       else tab.removeAttribute('aria-current');
     }
+    if (step !== 'placar') setWide(false);
     keepAwake();
     if (before && before !== step) {
       scrollTo(0, 0);

@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet.
 // A versão é calculada a partir dos arquivos: rode "node versao.js" depois de mudar qualquer um deles.
-const VERSION = '856ab9aa0c';
+const VERSION = 'dd9d700963';
 const FILES = [
   'index.html', 'styles.css', 'logic.js', 'app.js', 'pwa.js', 'manifest.webmanifest',
   'fontes/outfit.woff2', 'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png',

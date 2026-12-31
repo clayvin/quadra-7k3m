@@ -34,6 +34,7 @@
     <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M7.500 9.500v5M15.500 9.500h2v5h-2z"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.500"/><circle cx="17.500" cy="5.500" r="2.500"/><circle cx="17.500" cy="18.500" r="2.500"/><path d="M8.200 10.800l7.100-4M8.200 13.200l7.100 4"/></symbol>
     <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12h18v8H3zM6 8a6 6 0 0 1 11-2M17.500 2v4.500H13"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </defs>
 </svg>
@@ -209,10 +210,11 @@
     <div class="bare">
       <div class="score-top">
         <h2 tabindex="-1">Placar do jogo</h2>
+        <button class="icon-btn ring" id="score-wide" aria-label="Ver na horizontal" title="Ver na horizontal"><svg aria-hidden="true"><use href="#i-rotate"/></svg></button>
         <div class="row" id="match-setup"></div>
       </div>
       <div class="board" id="board"></div>
-      <div class="card-foot score-foot"><span class="muted" id="match-info" role="status"></span><button class="btn outline" id="match-end">Terminar</button></div>
+      <div class="card-foot score-foot"><span class="muted" id="match-info" role="status"></span><button class="btn outline" id="match-end">Terminar</button><button class="btn outline" id="match-new">Nova partida</button></div>
     </div>
   </section>
 </main>
@@ -310,6 +312,22 @@
       <button type="submit" class="btn primary" value="save" id="receive-save"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="choose" aria-labelledby="choose-title">
+  <h2 id="choose-title"></h2>
+  <div class="choices" id="choose-list"></div>
+  <div class="rate-foot"><button type="button" class="btn ghost" data-close>Cancelar</button></div>
+</dialog>
+
+<dialog id="end-match" aria-labelledby="end-title" aria-describedby="end-info">
+  <h2 id="end-title"></h2>
+  <p class="muted" id="end-info"></p>
+  <div class="rate-foot">
+    <button type="button" class="btn ghost" data-close>Cancelar</button>
+    <button type="button" class="btn outline" id="end-home">Voltar ao início</button>
+    <button type="button" class="btn primary" id="end-new">Nova partida</button>
+  </div>
 </dialog>
 
 <dialog id="install-help" aria-labelledby="install-title">
