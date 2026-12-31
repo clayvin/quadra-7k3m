@@ -1070,13 +1070,24 @@
     $('score-wide').setAttribute('aria-label', label);
     $('score-wide').title = label;
     if (shown === 'placar') renderScore();
-    // No Android, esconde as barras do sistema, e o botão voltar sai deste modo.
-    if (on && matchMedia('(pointer: coarse)').matches) document.documentElement.requestFullscreen?.().catch(() => {});
-    else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
-  $('score-wide').onclick = () => setWide(!wide);
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setWide(false); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setWide(false); });
+  // Virar entra no histórico: o botão voltar do Android sai deste modo em vez de sair do placar.
+  const leaveWide = () => (history.state?.wide ? history.back() : setWide(false));
+  $('score-wide').onclick = () => {
+    if (wide) return leaveWide();
+    history.pushState({ wide: true }, '');
+    setWide(true);
+  };
+  addEventListener('popstate', () => { if (!history.state?.wide) setWide(false); });
+  addEventListener('keydown', (e) => { if (wide && e.key === 'Escape' && !document.querySelector('dialog[open]')) leaveWide(); });
+
+  /** O app instalado fica sempre em pé, e só o placar vira. O manifesto pede o mesmo, mas demora a valer em quem já instalou. */
+  async function keepPortrait() {
+    if (document.visibilityState !== 'visible' || !matchMedia('(display-mode: standalone)').matches) return;
+    try { await screen.orientation.lock('portrait'); } catch { /* iPhone e computador não deixam travar */ }
+  }
+  document.addEventListener('visibilitychange', keepPortrait);
+  keepPortrait();
   function changeSetup(which, value) {
     const m = state.match;
     if (which === 'target') {
