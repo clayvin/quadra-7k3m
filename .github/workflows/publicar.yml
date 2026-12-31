@@ -22,11 +22,7 @@ jobs:
         with:
           node-version: 24
       - run: node --test
-      - name: Separar só os arquivos do app
-        run: |
-          node -e "console.log(['sw.js', 'fontes/OFL.txt', ...require('./versao.js').check().files].join('\n'))" > lista.txt
-          mkdir _site
-          while read -r f; do cp --parents "$f" _site/; done < lista.txt
+      - run: node montar.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
