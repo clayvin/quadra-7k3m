@@ -1,0 +1,4 @@
+# Finais de linha sempre iguais: a versão em sw.js é calculada a partir do conteúdo dos arquivos.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
